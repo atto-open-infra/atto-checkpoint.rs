@@ -81,6 +81,11 @@ pub fn prepare(
             if epoch < previous.epoch || generation <= previous.generation || journal_position < previous.journal_position {
                 return Err(Error::NonMonotonic);
             }
+            // A generation or epoch change does not authorize rewriting history.
+            if journal_position == previous.journal_position &&
+                (manifest.digest != previous.digest || schema_version != previous.schema_version) {
+                return Err(Error::NonMonotonic);
+            }
             Condition::Match(obj.version)
         }
         None => Condition::Absent,
@@ -134,6 +139,20 @@ mod tests {
         assert_eq!(publish(&mut store, a), Err(Error::Object(ObjectError::PreconditionFailed)));
         assert_eq!(restore(&store, "x").unwrap().unwrap().1, vec![2]);
         assert!(matches!(prepare(&mut store, "x", 1, 2, 2, 1, vec![3]), Err(Error::NonMonotonic)));
+    }
+    #[test]
+    fn unchanged_journal_position_cannot_rewrite_payload_or_schema() {
+        let mut store = MemoryStore::default();
+        let p = prepare(&mut store, "x", 1, 1, 7, 1, vec![1]).unwrap();
+        publish(&mut store, p).unwrap();
+        assert!(matches!(prepare(&mut store, "x", 2, 2, 7, 1, vec![2]), Err(Error::NonMonotonic)));
+        assert!(matches!(prepare(&mut store, "x", 2, 2, 7, 2, vec![1]), Err(Error::NonMonotonic)));
+        let p = prepare(&mut store, "x", 2, 2, 7, 1, vec![1]).unwrap();
+        publish(&mut store, p).unwrap();
+        let p = prepare(&mut store, "x", 2, 3, 8, 2, vec![2]).unwrap();
+        publish(&mut store, p).unwrap();
+        let (m, payload) = restore(&store, "x").unwrap().unwrap();
+        assert_eq!((m.epoch, m.journal_position, m.schema_version, payload), (2, 8, 2, vec![2]));
     }
     #[test]
     fn corrupt_blob_is_rejected() {
