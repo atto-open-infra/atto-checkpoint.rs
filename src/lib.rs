@@ -31,3 +31,5 @@ mod tests {
         assert_eq!(s.restore(), Some(&snap(1)));
     }
 }
+
+pub mod publication;
