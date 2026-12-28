@@ -3,3 +3,7 @@ name = "atto-checkpoint"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.70"
+
+[dependencies]
+atto-object-store = { git = "https://github.com/atto-open-infra/atto-object-store.rs.git", rev = "401689d9b568f9afca3654e0006a25e2abb3cc9c" }
+sha2 = "0.10"
